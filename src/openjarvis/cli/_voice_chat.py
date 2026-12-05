@@ -265,7 +265,18 @@ def speak(text: str, console: Any, session: VoiceSession | None = None) -> None:
     if shutil.which("termux-tts-speak"):
         try:
             subprocess.run(
-                ["termux-tts-speak", "-e", "com.google.android.tts", "-l", "hi", "-r", "0.75", "-p", "1.0", text],
+                [
+                    "termux-tts-speak",
+                    "-e",
+                    "com.google.android.tts",
+                    "-l",
+                    "hi",
+                    "-r",
+                    "0.75",
+                    "-p",
+                    "1.0",
+                    text,
+                ],
                 check=True,
                 timeout=120,
             )
