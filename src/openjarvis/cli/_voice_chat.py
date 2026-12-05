@@ -213,8 +213,6 @@ def record_voice(
     session: VoiceSession | None = None,
 ) -> Optional[str] | object:
     """Record from mic, transcribe, and return text or a loop sentinel."""
-    from openjarvis.speech.voice_io import record_until_silence
-
     active_session = session or VoiceSession()
     backend = active_session.get_stt_backend()
     if backend is None:
@@ -226,9 +224,13 @@ def record_voice(
         )
         return VOICE_EXIT
 
-    console.print("[dim cyan]Listening… (speak now, stops on silence)[/dim cyan]")
+    console.print("[dim cyan]Listening… speak now.[/dim cyan]")
     try:
-        audio_bytes = record_until_silence()
+        if getattr(backend, "backend_id", "") == "termux":
+            audio_bytes = b""
+        else:
+            from openjarvis.speech.voice_io import record_until_silence
+            audio_bytes = record_until_silence()
     except KeyboardInterrupt:
         return VOICE_EXIT
     except Exception as exc:
@@ -256,7 +258,23 @@ def record_voice(
 
 
 def speak(text: str, console: Any, session: VoiceSession | None = None) -> None:
-    """Synthesize and play text, reusing a healthy backend for the session."""
+    """Speak through Android TTS when available, otherwise use normal backends."""
+    import shutil
+    import subprocess
+
+    if shutil.which("termux-tts-speak"):
+        try:
+            subprocess.run(
+                ["termux-tts-speak", "-e", "com.google.android.tts", "-l", "hi", "-r", "0.75", "-p", "1.0", text],
+                check=True,
+                timeout=120,
+            )
+            return
+        except Exception as exc:
+            console.print(
+                f"[yellow]Android TTS failed: {_terminal_safe_text(exc)}[/yellow]"
+            )
+
     from openjarvis.speech.voice_io import play_wav
 
     active_session = session or VoiceSession()
