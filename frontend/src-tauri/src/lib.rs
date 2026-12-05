@@ -1,8 +1,11 @@
 use std::sync::Arc;
 use std::time::Duration;
+#[cfg(not(target_os = "android"))]
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
+#[cfg(not(target_os = "android"))]
 use tauri::tray::TrayIconBuilder;
 use tauri::Manager;
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_autostart::MacosLauncher;
 use tokio::sync::Mutex;
 
@@ -2250,6 +2253,7 @@ fn managed_cloud_key_names() -> Vec<String> {
     names
 }
 
+#[cfg(not(target_os = "android"))]
 fn secure_store_get(key_name: &str) -> Result<Option<String>, String> {
     validate_cloud_key_name(key_name)?;
     let entry = keyring::Entry::new(SECURE_KEY_SERVICE, key_name).map_err(|err| {
@@ -2268,6 +2272,7 @@ fn secure_store_get(key_name: &str) -> Result<Option<String>, String> {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn secure_store_set(key_name: &str, key_value: &str) -> Result<(), String> {
     validate_cloud_key_name(key_name)?;
     let entry = keyring::Entry::new(SECURE_KEY_SERVICE, key_name).map_err(|err| {
@@ -2289,6 +2294,16 @@ fn secure_store_set(key_name: &str, key_value: &str) -> Result<(), String> {
     entry
         .set_password(key_value)
         .map_err(|err| format!("Failed to save {} in secure key storage: {}", key_name, err))
+}
+
+#[cfg(target_os = "android")]
+fn secure_store_get(_key_name: &str) -> Result<Option<String>, String> {
+    Err("Secure credential storage is not yet supported on Android".into())
+}
+
+#[cfg(target_os = "android")]
+fn secure_store_set(_key_name: &str, _key_value: &str) -> Result<(), String> {
+    Err("Secure credential storage is not yet supported on Android".into())
 }
 
 trait InferenceCredentialStore: Send + Sync {
@@ -3375,25 +3390,32 @@ pub fn run() {
     let boot_backend_ref = backend.clone();
     let boot_status_ref = status.clone();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(backend.clone())
         .manage(status.clone())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_shell::init());
+
+    #[cfg(not(target_os = "android"))]
+    let builder = builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_focus();
             }
-        }))
+        }));
+
+    builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
+            #[cfg(not(target_os = "android"))]
+            {
             // System tray
             let show = MenuItemBuilder::with_id("show", "Show / Hide").build(app)?;
             let health = MenuItemBuilder::with_id("health", "Health: starting...")
@@ -3430,6 +3452,7 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
+            }
 
             // Create native macOS overlay panel
             #[cfg(target_os = "macos")]
@@ -3438,6 +3461,7 @@ pub fn run() {
             }
 
             // Register Cmd+Shift+Space to toggle the overlay
+            #[cfg(not(target_os = "android"))]
             {
                 use tauri_plugin_global_shortcut::{
                     Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
