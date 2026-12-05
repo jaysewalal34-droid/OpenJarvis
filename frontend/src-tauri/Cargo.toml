@@ -1,3 +1,6 @@
+[lib]
+name = "openjarvis_desktop"
+crate-type = ["staticlib", "cdylib", "rlib"]
 [package]
 name = "openjarvis-desktop"
 version = "1.0.1"
