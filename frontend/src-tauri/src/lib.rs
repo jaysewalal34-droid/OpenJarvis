@@ -2298,12 +2298,21 @@ fn secure_store_set(key_name: &str, key_value: &str) -> Result<(), String> {
 
 #[cfg(target_os = "android")]
 fn secure_store_get(_key_name: &str) -> Result<Option<String>, String> {
-    Err("Secure credential storage is not yet supported on Android".into())
+    // Android currently has no configured native credential-store backend.
+    // Treat the absence of a stored key as an empty store so local/custom
+    // inference endpoints that do not require authentication can be used.
+    // Never pretend that a non-empty secret was persisted.
+    Ok(None)
 }
 
 #[cfg(target_os = "android")]
-fn secure_store_set(_key_name: &str, _key_value: &str) -> Result<(), String> {
-    Err("Secure credential storage is not yet supported on Android".into())
+fn secure_store_set(_key_name: &str, key_value: &str) -> Result<(), String> {
+    if key_value.is_empty() {
+        // Clearing an optional/non-existent key is a no-op on Android.
+        Ok(())
+    } else {
+        Err("Secure credential storage is not yet supported on Android; leave the API key blank".into())
+    }
 }
 
 trait InferenceCredentialStore: Send + Sync {
