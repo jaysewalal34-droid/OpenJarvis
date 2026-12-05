@@ -13,10 +13,7 @@ toml_edit = "0.25"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 tauri-plugin-shell = "2"
-tauri-plugin-global-shortcut = "2"
-tauri-plugin-autostart = "2"
 tauri-plugin-updater = "2"
-tauri-plugin-single-instance = "2"
 tauri-plugin-process = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
@@ -28,6 +25,11 @@ tokio = { version = "1", features = ["full"] }
 # enables NO backend by default — without an explicit per-platform feature it
 # silently falls back to a non-persistent in-memory mock, so keys would not
 # survive an app restart. Each desktop target opts into its native store.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"
 dispatch = "0.2"
