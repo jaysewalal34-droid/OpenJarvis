@@ -3,11 +3,9 @@
   "identifier": "default",
   "description": "Default permissions for OpenJarvis Desktop",
   "windows": ["main"],
-  "permissions": [
-    "core:default",
-    "notification:default",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister",
+    "permissions": [
+  "core:default",
+  "notification:default",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
