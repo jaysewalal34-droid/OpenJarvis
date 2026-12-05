@@ -186,9 +186,25 @@ fn boot_plan(cfg: &InferenceConfig, ram_gb: f64) -> BootPlan {
 
 /// Get the user home directory, handling both Unix (HOME) and Windows (USERPROFILE).
 fn home_dir() -> String {
-    std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_default()
+    #[cfg(target_os = "android")]
+    {
+        std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .ok()
+            .filter(|home| !home.trim().is_empty())
+            .unwrap_or_else(|| {
+                std::env::temp_dir()
+                    .join("openjarvis-home")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .unwrap_or_default()
+    }
 }
 
 /// Resolve full path to a binary by checking common locations.
@@ -2919,7 +2935,8 @@ fn write_inference_config(cfg: &InferenceConfig) -> Result<(), String> {
 
 fn write_inference_config_at(cfg: &InferenceConfig, path: &std::path::Path) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create inference config directory {}: {}", parent.display(), e))?;
     }
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
     std::fs::write(path, json + "\n").map_err(|e| format!("Failed to save inference config: {}", e))
