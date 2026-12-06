@@ -74,12 +74,12 @@ const getSettingsApiUrl = (): string => {
 };
 
 export const getBase = (): string => {
+  // Android talks directly to llama-server in Termux. Ignore desktop API
+  // settings and build-time URLs so stale setup values cannot redirect it.
+  if (isAndroidTauri()) return 'http://127.0.0.1:8090';
   const settingsUrl = getSettingsApiUrl();
   if (settingsUrl) return settingsUrl;
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
-  // The Android APK talks directly to llama-server running in Termux.
-  // Keep the base URL host-only because API helpers append /v1/... paths.
-  if (isAndroidTauri()) return 'http://127.0.0.1:8090';
   if (isTauri()) return _tauriApiBase || DESKTOP_API_FALLBACK;
   return '';
 };
@@ -215,7 +215,9 @@ export async function resetInferenceSource(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function fetchModels(): Promise<ModelInfo[]> {
-  if (isTauri()) {
+  // Android has no packaged Python backend; read llama.cpp's OpenAI-compatible
+  // model list directly instead of invoking the desktop Rust command.
+  if (isTauri() && !isAndroidTauri()) {
     try {
       const result = await tauriInvoke<{ data?: ModelInfo[] }>('fetch_models');
       return result?.data || [];
