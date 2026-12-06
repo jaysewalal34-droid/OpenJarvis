@@ -3508,6 +3508,7 @@ pub fn run() {
             // Returning users keep automatic startup after they have persisted
             // a source. Fresh installs stay inert until the setup UI records
             // explicit consent and invokes `start_backend`.
+            #[cfg(not(target_os = "android"))]
             if configured_at_launch.is_some() {
                 tauri::async_runtime::spawn(start_managed_boot(boot_backend_ref, boot_status_ref));
             }
