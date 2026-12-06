@@ -15,6 +15,10 @@ declare global {
 
 export const isTauri = () => typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__;
 
+/** True only for the Android Tauri build (not desktop Tauri). */
+export const isAndroidTauri = () =>
+  isTauri() && typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
 export type CloudKeyStatus = Record<string, boolean>;
 
 export async function getCloudKeyStatus(): Promise<CloudKeyStatus> {
@@ -73,6 +77,9 @@ export const getBase = (): string => {
   const settingsUrl = getSettingsApiUrl();
   if (settingsUrl) return settingsUrl;
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+  // The Android APK talks directly to llama-server running in Termux.
+  // Keep the base URL host-only because API helpers append /v1/... paths.
+  if (isAndroidTauri()) return 'http://127.0.0.1:8090';
   if (isTauri()) return _tauriApiBase || DESKTOP_API_FALLBACK;
   return '';
 };
@@ -219,7 +226,17 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   const res = await apiFetch(`/v1/models`);
   if (!res.ok) throw new Error(`Failed to fetch models: ${res.status}`);
   const data = await res.json();
-  return data.data || [];
+  if (Array.isArray(data.data)) return data.data;
+  // llama.cpp exposes { models: [{ name, model, ... }] }, unlike Jarvis/OAI { data: [...] }.
+  if (Array.isArray(data.models)) {
+    return data.models.map((model: any) => ({
+      id: String(model.id || model.name || model.model || ''),
+      object: 'model',
+      created: 0,
+      owned_by: 'llama.cpp',
+    })).filter((model: ModelInfo) => !!model.id);
+  }
+  return [];
 }
 
 export async function fetchRecommendedModel(): Promise<{ model: string; reason: string }> {
